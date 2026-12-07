@@ -1,6 +1,3 @@
-"""
-Each packet has (seq, timestamp, *values) packaged into bytes and sent over UDP
-"""
 import struct
 
 """
