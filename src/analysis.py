@@ -1,7 +1,6 @@
 import csv
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -23,10 +22,8 @@ def score_methods(truth, reconstructions):
     return scores
 
 
-# Stack source of truth graph and each metho'd reconstruction
+# Stack source of truth graph and each method's reconstruction
 def plot_results(times, truth, reconstructions, path):
-    matplotlib.use("Agg")  # save to file; no window needed
-
     fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(times, truth, "k-", linewidth=2, label="source of truth")
     for name, est in reconstructions.items():
@@ -65,7 +62,7 @@ def load_sender_log(path, channel_names):
 
 
 def save_receiver_log(path, received, reconstructions, channel_names):
-    # e.g. line_x, line_y, interpolation_x, interpolation_y, ...
+    # line_x, line_y, interpolation_x, interpolation_y, etc
     method_columns = []
     for method in METHOD_NAMES:
         for channel in channel_names:
@@ -103,8 +100,7 @@ def save_receiver_log(path, received, reconstructions, channel_names):
 
 
 def compare_run(sender_log, reconstructions, channel_names, out_dir):
-    # Only score packets the sender actually logged (it may have been
-    # stopped early with Ctrl+C)
+    # Only score packets the sender actually logged
     seqs = []
     for seq in sorted(reconstructions):
         if seq in sender_log:

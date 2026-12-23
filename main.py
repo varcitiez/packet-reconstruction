@@ -1,32 +1,4 @@
-"""
-Description:
-    
-
-Author:
-    Gabriel Magwood, gmagwood@purdue.edu
-
-Contributors:
-    Name, login@purdue [repeat for each]
-
-    My contributor(s) helped me:
-    [ ] understand the assignment expectations without
-        telling me how they will approach it.
-    [ ] understand different ways to think about a solution
-        without helping me plan my solution.
-    [ ] think through the meaning of a specific error or
-        bug present in my code without looking at my code.
-    Note that if you helped somebody else with their code, you
-    have to list that person as a contributor here as well.
-
-Academic Integrity Statement:
-    I have not used source code obtained from any unauthorized
-    source, either modified or unmodified; nor have I provided
-    another student access to my code.  The project I am
-    submitting is my own original work.
-"""
-
 import ipaddress
-import random
 import time
 from pathlib import Path
 
@@ -35,8 +7,8 @@ import pyautogui
 from src import packets, methods, analysis, network
 
 TOTAL_PACKETS = 5_000
-LINE_FIT_POINTS = 5     # how many recent packets the line of best fit uses
-CHANNEL_NAMES = ("x", "y")  # mouse position, one value per channel
+LINE_FIT_POINTS = 5 # how many recent packets the line of best fit uses
+CHANNEL_NAMES = ("x", "y") # mouse position, one value per channel
 
 RESULTS_DIR = Path("results")
 SENDER_LOG_PATH = RESULTS_DIR / "sender_log.csv"
@@ -80,7 +52,7 @@ def get_settings():
         while True:
             host = input("Choose a host (IPv4 address, e.g. 192.168.1.5) -> ").strip()
             try:
-                # TODO: TO DOCUMENT USED AI TO FIND THIS LIBRARY
+                # Verifies that input is a proper ipv4 address
                 ipaddress.IPv4Address(host)
             except ipaddress.AddressValueError:
                 print("Error! Host must be a valid IPv4 address!\n")
@@ -124,10 +96,8 @@ def get_settings():
 
 
 def run_sender(socket, settings):
-    """Send packets at settings['rate'] Hz, skipping any that network.should_drop picks."""
     interval = 1 / settings["rate"]
     address = (settings["host"], settings["port"])
-    rng = random.Random()
     dropped = 0
     start = time.monotonic()
     next_send_time = start
@@ -139,12 +109,12 @@ def run_sender(socket, settings):
         while seq <= TOTAL_PACKETS:
             timestamp = time.monotonic() - start
             (x, y) = pyautogui.position()
-            is_dropped = network.should_drop(settings["drop_prob"], rng)
+            is_dropped = network.should_drop(settings["drop_prob"])
 
-            # Record a sender-side log, including dropped packets (the ground truth)
+            # Record a sender-side log, including dropped packets (the source of truth)
             packet_log.append((seq, timestamp, (x, y), is_dropped))
 
-            # Simulate a lossy network by never sending the dropped packet
+            # Simulate a poor network by never sending the dropped packet
             if is_dropped:
                 dropped += 1
             else:
@@ -173,13 +143,6 @@ def recent_channel_points(history, channel):
 
 # Estimate packets from first_missing to new_seq
 def reconstruct_gap(history, new_point, first_missing, new_seq):
-    """
-    Estimate every packet from first_missing up to (not including) new_seq.
-
-    history is a list of (timestamp, values) for real packets, and new_point is
-    the (timestamp, values) that arrived after the gap.
-    Returns {seq: {method name: [one estimate per channel]}}.
-    """
     last_time = history[-1][0]
     last_seq = first_missing - 1
     new_time, new_values = new_point
@@ -209,7 +172,6 @@ def reconstruct_gap(history, new_point, first_missing, new_seq):
 
     return estimates
 
-
 def live_estimate(history, rate):
     last_time, last_values = history[-1]
     target_time = last_time + 1 / rate
@@ -221,14 +183,13 @@ def live_estimate(history, rate):
         estimate.append(round(guess, 1))
     return estimate
 
-
 def run_receiver(socket, settings):
-    history = []            # (timestamp, values) of packets that really arrived
-    received = {}           # seq -> (timestamp, values), same packets keyed by seq
-    reconstructions = {}    # seq -> estimates for each missing packet
+    history = [] # (timestamp, values) of packets that really arrived
+    received = {} # seq -> (timestamp, values), same packets keyed by seq
+    reconstructions = {} # seq -> estimates for each missing packet
     expected_seq = 1
     last_arrival = None
-    live_seq = None         # seq that already got a live estimate printed
+    live_seq = None  # seq that already got a live estimate printed
 
     # Stop once the sender has been silent for 5 packets' worth of time,
     # but always wait at least 2 seconds
@@ -244,9 +205,9 @@ def run_receiver(socket, settings):
 
             if not raw_packet:
                 if not last_arrival:
-                    continue                    # sender has not started yet
+                    continue # sender has not started yet
                 if time.monotonic() - last_arrival > quiet_limit:
-                    break                       # sender is finished
+                    break # sender is finished
 
                 # The next packet is late. Print one estimate per missing seq
                 # so repeated timeouts don't flood the output
@@ -258,14 +219,14 @@ def run_receiver(socket, settings):
 
             packet = packets.unpackage_packet(raw_packet)
             if not packet:
-                continue                        # malformed, already reported
+                continue # malformed, already reported
 
             seq, timestamp, _, values = packet
             last_arrival = time.monotonic()
             if seq < expected_seq:
-                continue                        # old or repeated packet
+                continue # old or repeated packet
 
-            # A jump in seq means packets were lost: fill in the gap
+            # A jump in seq means packets were lost
             if seq > expected_seq and history:
                 new_point = (timestamp, values)
                 gap = reconstruct_gap(history, new_point, expected_seq, seq)
@@ -283,7 +244,6 @@ def run_receiver(socket, settings):
 
 
 def score_against_sender(reconstructions):
-    """Ask for the sender's log (copied from the other device) and print each method's average error."""
     path = input("Path to the sender's log to score methods (Enter to skip) -> ").strip()
     if not path:
         return
@@ -299,7 +259,7 @@ def score_against_sender(reconstructions):
         print("Nothing to score: no reconstructed packets match the sender log.")
         return
 
-    print("\nAverage distance from the true position (lower is better):")
+    print("\nAverage distance from the true position:")
     best = None
     for method, error in scores.items():
         print(f"  {method}: {error:.1f} pixels")

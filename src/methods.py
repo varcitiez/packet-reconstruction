@@ -1,6 +1,6 @@
 import numpy as np
 
-# Repeat the most recent recieved value
+# Repeat the most recent received value
 def duplicate_last(history):
     return history[-1][1]
 
